@@ -1,0 +1,13 @@
+k,pair,jaccard,shared
+3,LGBM-RF,0.5,
+3,LGBM-SVM,0.0,
+3,RF-SVM,0.0,
+3,all three,0.0,
+5,LGBM-RF,0.6666666666666666,
+5,LGBM-SVM,0.1111111111111111,
+5,RF-SVM,0.25,
+5,all three,0.2,major_image_version
+10,LGBM-RF,0.6666666666666666,
+10,LGBM-SVM,0.42857142857142855,
+10,RF-SVM,0.3333333333333333,
+10,all three,0.5,"major_image_version, num_write_sections, size, timestamp, urls_count"
