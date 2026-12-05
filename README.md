@@ -55,7 +55,8 @@ python defense.py         --amm-dir AMM --out results
 python rf_shap_check.py   --amm-dir AMM --n 3
 ```
 
-Tested with Python 3.15.2 on Windows 11 (lightgbm 4.7.0, shap 0.54.1, scikit-learn 1.9.1).
+**Environment:** HP ProBook 440 G6, Intel Core i5-8265U (4 cores / 8 threads), 16 GB RAM, no GPU, Windows 11 Pro (25H2).
+Python 3.15.2, lightgbm 4.7.0, shap 0.54.1, scikit-learn 1.9.1. All experiments run on CPU; runtimes in the Files table refer to this laptop.
 
 **EMBER steps:**
 1. Download `https://ember.elastic.co/ember_dataset_2017_2.tar.bz2` (~1.6 GB) and extract it with `tar -xjf ember_dataset_2017_2.tar.bz2` (~11 GB).
