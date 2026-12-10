@@ -32,14 +32,18 @@ fig.tight_layout(); fig.savefig(os.path.join(a.res, "fig_evasion_curve.png"), dp
 
 # 2. artifact patch: clean vs after-AMM detection per detector
 r = pd.read_csv(os.path.join(a.res, "5_artifact_evasion.csv"))
-fig, ax = plt.subplots(figsize=(7, 4.2)); w = 0.36; x = range(len(r))
+dnn_file = os.path.join(a.res, "7_dnn_artifact_evasion.csv")   # from drebin_dnn.py
+if os.path.exists(dnn_file):
+    r = pd.concat([r, pd.read_csv(dnn_file)], ignore_index=True)
+labels = {"LGBM-artifact": "LightGBM (authors')", "RF": "Random Forest", "SVM": "Linear SVM", "DNN": "DNN"}
+fig, ax = plt.subplots(figsize=(7.5 if len(r) > 3 else 7, 4.2)); w = 0.36; x = range(len(r))
 for off, col, name, c in [(-w / 2 - 0.01, "clean_detection", "Original malware", "#257de0"),
                           (w / 2 + 0.01, "after_AMM_add-only", "After AMM patch (75 features, add-only)", "#f47230")]:
     bars = ax.bar([i + off for i in x], r[col] * 100, w, color=c, label=name)
     for b in bars:
         ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.5, f"{b.get_height():.1f}%",
                 ha="center", color=INK, fontsize=10)
-ax.set_xticks(list(x)); ax.set_xticklabels(["LightGBM (authors')", "Random Forest", "Linear SVM"])
+ax.set_xticks(list(x)); ax.set_xticklabels([labels[m] for m in r.model])
 ax.set_ylabel("Detection rate (%)"); ax.set_ylim(0, 112)
 ax.grid(axis="y", color="#e5e5e5", lw=0.8); ax.set_axisbelow(True)
 ax.set_title("DREBIN · authors' AMM patch, transferred from LightGBM", loc="left", color=INK)

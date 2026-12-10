@@ -16,7 +16,8 @@ No APK or PE malware files are used: both datasets contain pre-extracted feature
 | File | What it does | Runtime on a laptop |
 |---|---|---|
 | `drebin_pipeline.py` | Trains LGBM, RF and SVM from scratch. Computes SHAP, the AMM / AMM-greedy / mean\|SHAP\| / random rankings, the evasion curves, transfer between models, and fragile-feature overlap. | ~2–5 min |
-| `artifact_check.py` | Faithful run using the **authors'** LGBM, their precomputed SHAP matrix and their own `AmmGenerator` code. Applies their 75-feature patch to all 3 models. | ~1 min |
+| `artifact_check.py` | Faithful run using the **authors'** LGBM, their precomputed SHAP matrix and their own `AmmGenerator` code. Applies their 75-feature patch to LGBM, RF and SVM. | ~1 min |
+| `drebin_dnn.py` | The paper's 4th DREBIN detector: a feed-forward DNN (3 hidden layers, 256-128-64). Black-box target, as in the paper: tested with the authors' patch and with patches built from our LGBM. | ~5 min |
 | `defense.py` | Retrains LGBM without the top-N AMM features. Tests a non-adaptive attacker and an adaptive one. | ~3 min |
 | `ember_pipeline.py` | EMBER part. `prepare` samples 20k train / 10k test from the raw files. `run` does the same analysis on the 17 manipulable PE features, plus a DNN. | prepare ~3 min (once); first run ~12 min, later runs ~2 min (RF/SVM/DNN cached) |
 | `compare_ember.py` | Puts several EMBER runs side by side (sensitivity check) and saves `ember_sensitivity.csv`. | seconds |
@@ -51,11 +52,12 @@ pip install -r requirements.txt
 python explore_amm.py
 python drebin_pipeline.py --amm-dir AMM --out results
 python artifact_check.py  --amm-dir AMM --out results
+python drebin_dnn.py      --amm-dir AMM --out results
 python defense.py         --amm-dir AMM --out results
 python rf_shap_check.py   --amm-dir AMM --n 3
 ```
 
-Tested with Python 3.15.2 on Windows 11 (lightgbm 4.7.0, shap 0.54.1, scikit-learn 1.9.1).
+**Environment:** HP ProBook 440 G6, Intel Core i5-8265U (4 cores / 8 threads), 16 GB RAM, no GPU, Windows 11 Pro (25H2). Python 3.15.2, lightgbm 4.7.0, shap 0.54.1, scikit-learn 1.9.1. All experiments run on CPU; runtimes in the Files table refer to this laptop.
 
 **EMBER steps:**
 1. Download `https://ember.elastic.co/ember_dataset_2017_2.tar.bz2` (~1.6 GB) and extract it with `tar -xjf ember_dataset_2017_2.tar.bz2` (~11 GB).
@@ -81,18 +83,20 @@ The "lief version" warning is harmless, because we only vectorise pre-extracted 
 - LGBM 96.6%
 - RF 96.3%
 - Linear SVM 96.8%
+- DNN (3 hidden layers, 256-128-64) 96.3%
 - Authors' pretrained LGBM 96.37%, which **matches their notebook exactly**.
 
-**Authors' 75-feature AMM patch** (`artifact_check.py`, add-only), detection rate on correctly detected malware:
+**Authors' 75-feature AMM patch** (`artifact_check.py` + `drebin_dnn.py`, add-only), detection rate on correctly detected malware:
 
 | Detector | Before | After | Reduction | Paper (Sec. 6.2) |
 |---|---|---|---|---|
 | LGBM (white-box) | 95.3% | 21.6% | 77% | n/a |
 | Random Forest | 95.1% | 48.6% | 49% | **50.37%** (Drebin-RF) |
 | Linear SVM | 96.5% | 0.0% | 100% | **98.97%**, "all bypassed" |
-| Average | | | 75.4% | **74.11%** (4 detectors, incl. DNN) |
+| DNN | 96.0% | 1.4% | 98.5% | |
+| Average (4 detectors) | | | 81.2% | **74.11%** |
 
-→ The headline finding **reproduces**: RF is the hardest to fool and SVM is completely bypassed.
+→ The headline finding **reproduces**: RF is the hardest to fool, while SVM and DNN are almost completely bypassed. Our 4-detector average (81.2%) is higher than the paper's (74.11%), so our DNN is likely more fragile than the paper's. The paper doesn't report its DNN's architecture beyond "3 hidden layers".
 
 **Is AMM better than plain SHAP ranking?** LGBM, add-only, k = 75 features, detection after patch:
 
@@ -103,9 +107,9 @@ The "lief version" warning is harmless, because we only vectorise pre-extracted 
 | mean\|SHAP\| | 21.2% |
 | random | 96.8% |
 
-AMM wins most clearly at small k: at k = 10 it gives 28.9% vs 72.0% for mean\|SHAP\|. This matches the paper's claim that high-AMM features evade better than high-importance features. See `fig_evasion_curve.png`.
+AMM wins most clearly at small k: at k = 10 it gives 28.9% vs 72.0% for mean\|SHAP\|. The same holds when the patch is transferred to the DNN (k = 10, add-only: AMM 47.4%, mean\|SHAP\| 83.2%, random 95.9%). This matches the paper's claim that high-AMM features evade better than high-importance features. See `fig_evasion_curve.png`.
 
-**Fragile-feature overlap:** the Jaccard overlap of the top-50 AMM sets is LGBM–SVM 0.18, LGBM–RF 0.10 and RF–SVM 0.03. **Consistent.**
+**Fragile-feature overlap:** the Jaccard overlap of the top-50 AMM sets is LGBM–SVM 0.18, LGBM–RF 0.10 and RF–SVM 0.03.
 
 **Defense (remove top-N AMM features, retrain LGBM):**
 
@@ -119,7 +123,7 @@ AMM wins most clearly at small k: at k = 10 it gives 28.9% vs 72.0% for mean\|SH
 - Removing 75 fragile features costs almost no accuracy and blocks the **original** patch. The paper reports a 7.34% seed-detection cost for a >55% gain, so the direction is the same.
 - **New finding not in the paper:** an **adaptive** attacker who recomputes AMM on the retrained model still evades. So this defense only works against a non-adaptive attacker.
 
-## Results: EMBER 2017 (my laptop)
+## Results: EMBER 2017
 
 **Setup:** 10k + 10k training / 5k + 5k test, sampled at random with `prepare`, which takes ~3 min.
 
@@ -160,8 +164,8 @@ AMM wins most clearly at small k: at k = 10 it gives 28.9% vs 72.0% for mean\|SH
 - **DREBIN:** LGBM's fragile features overlap most with SVM's, and the LGBM patch transfers best to SVM. Overlap **predicts** transfer.
 - **EMBER:** LGBM's fragile features overlap most with RF's, yet the patch barely affects RF and works best on SVM. Overlap **does not predict** transfer.
 - **On both datasets,** the model type matters more than overlap: linear SVM is the most vulnerable and RF the most robust.
+- **The DNN behaves differently across datasets:** almost fully bypassed on DREBIN (1.4% still detected), but fairly robust on EMBER (76–92% still detected).
 
-Commands: see `ember_pipeline.py` (`--n-shap`, `--lgbm-leaves`, `--lgbm-rounds`), `compare_ember.py`, `plots.py --ember ember_sensitivity.csv`.
 
 ## Discrepancies to report
 
@@ -169,5 +173,4 @@ Commands: see `ember_pipeline.py` (`--n-shap`, `--lgbm-leaves`, `--lgbm-rounds`)
 2. **Add-only:** the paper says Android features may only change 0→1, but the artifact's own 75-feature patch contains **8 features set to 0**, including removing `INTERNET` and `SEND_SMS`. I report both settings. For the authors' patch the difference is tiny on LGBM (21.5% vs 21.6%).
 3. **RF SHAP is approximate.** For Random Forest we use `shap.TreeExplainer(..., approximate=True)`. Exact TreeSHAP (shap 0.54.1) produced invalid values on this 76,889-feature Random Forest: the SHAP values + base value summed to ~10^117 instead of the model's prediction (0–1), violating SHAP's additivity property. The approximate values are additive (they sum exactly to the prediction) and rank plausible features first (SEND_SMS, READ_SMS, READ_PHONE_STATE). See `rf_shap_check.py`. SHAP values for LightGBM and SVM are exact.
 4. **EMBER replaces SOREL-20M** (course instruction). The 17 manipulable features are Severi et al.'s non-hashed features minus their `infeasible_features` list, which gives exactly 17. That matches the paper's count.
-5. The paper reports no hyperparameters, so I used library defaults with a fixed seed.
-
+5. The paper reports no hyperparameters, so I used library defaults with a fixed seed (one seed per experiment). For the DNNs the paper gives only the number of hidden layers (3); the layer sizes are my choice.
