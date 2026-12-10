@@ -93,7 +93,7 @@ The "lief version" warning is harmless, because we only vectorise pre-extracted 
 | LGBM (white-box) | 95.3% | 21.6% | 77% | n/a |
 | Random Forest | 95.1% | 48.6% | 49% | **50.37%** (Drebin-RF) |
 | Linear SVM | 96.5% | 0.0% | 100% | **98.97%**, "all bypassed" |
-| DNN | 96.0% | 1.4% | 98.5% | |
+| DNN | 96.0% | 1.4% | 98.5% | not reported separately|
 | Average (4 detectors) | | | 81.2% | **74.11%** |
 
 → The headline finding **reproduces**: RF is the hardest to fool, while SVM and DNN are almost completely bypassed. Our 4-detector average (81.2%) is higher than the paper's (74.11%), so our DNN is likely more fragile than the paper's. The paper doesn't report its DNN's architecture beyond "3 hidden layers".
@@ -174,3 +174,5 @@ AMM wins most clearly at small k: at k = 10 it gives 28.9% vs 72.0% for mean\|SH
 3. **RF SHAP is approximate.** For Random Forest we use `shap.TreeExplainer(..., approximate=True)`. Exact TreeSHAP (shap 0.54.1) produced invalid values on this 76,889-feature Random Forest: the SHAP values + base value summed to ~10^117 instead of the model's prediction (0–1), violating SHAP's additivity property. The approximate values are additive (they sum exactly to the prediction) and rank plausible features first (SEND_SMS, READ_SMS, READ_PHONE_STATE). See `rf_shap_check.py`. SHAP values for LightGBM and SVM are exact.
 4. **EMBER replaces SOREL-20M** (course instruction). The 17 manipulable features are Severi et al.'s non-hashed features minus their `infeasible_features` list, which gives exactly 17. That matches the paper's count.
 5. The paper reports no hyperparameters, so I used library defaults with a fixed seed (one seed per experiment). For the DNNs the paper gives only the number of hidden layers (3); the layer sizes are my choice.
+6. **Overlap metric:** the paper measures overlap as cosine similarity of the top 1,024 AMM features; we use Jaccard overlap of the top-k (10/50/100 on DREBIN, 3/5/10 on EMBER).
+7. **Out of scope (course rules: DREBIN + EMBER features only, no APK/PE files):** MaMaDroid detectors, the 60 VirusTotal engines, real APK repackaging, and the SAGE-based baseline detector of Sec. 6.5.
